@@ -6,6 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ohansoftwares.ohanmath.ui.CalcScreen
+import com.ohansoftwares.ohanmath.ui.ToolState
 
 class MainActivity : ComponentActivity() {
     private lateinit var model: Model
@@ -15,7 +16,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         model = Model(applicationContext)
         val units = Converter(applicationContext)
-        setContent { CalcScreen(model, units) }
+        val tools = ToolState(getSharedPreferences("tools", MODE_PRIVATE))
+        setContent { CalcScreen(model, units, tools) }
     }
 
     override fun onPause() {

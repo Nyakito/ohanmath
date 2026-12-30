@@ -12,9 +12,16 @@
   <img src="docs/screenshots/scientific.png" width="23%" alt="The scientific keys" />
   <img src="docs/screenshots/edit.png" width="23%" alt="Fixing a digit in the middle of a sum" />
   <img src="docs/screenshots/units.png" width="23%" alt="The unit converter" />
+  <img src="docs/screenshots/tip.png" width="23%" alt="Tip and split a bill" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/loan.png" width="23%" alt="Loan repayments" />
+  <img src="docs/screenshots/dates.png" width="23%" alt="Days between two dates" />
+  <img src="docs/screenshots/programmer.png" width="23%" alt="Programmer mode with bitwise operators" />
+  <img src="docs/screenshots/graph.png" width="23%" alt="A graph of sin x" />
 </p>
 
-**Status: Phase 2 is out.** [Download the latest release](https://github.com/Nyakito/ohanmath/releases/latest).
+**Status: all three phases are out.** [Download the latest release](https://github.com/Nyakito/ohanmath/releases/latest).
 
 ## How to use it
 
@@ -50,12 +57,12 @@ Each phase ships as its own release, and each item is ticked off as it lands.
 
 ### Phase 3: everyday tools
 
-- [ ] Tip and split: bill, tip and number of people.
-- [ ] Discount, VAT and loan repayments.
-- [ ] Date maths: days between two dates, or a date plus N days.
-- [ ] Programmer mode: decimal, hex, octal and binary, with bitwise operators.
-- [ ] Graph `y = f(x)` with pinch to zoom.
-- [ ] Quick Settings tile that opens the calculator straight from the shade.
+- [x] Tip and split: bill, tip and number of people.
+- [x] Discount, VAT and loan repayments.
+- [x] Date maths: days between two dates, or a date plus N days.
+- [x] Programmer mode: decimal, hex, octal and binary, with bitwise operators.
+- [x] Graph `y = f(x)` with pinch to zoom.
+- [x] Quick Settings tile that opens the calculator straight from the shade.
 
 ## Install
 
@@ -79,7 +86,7 @@ You need JDK 17 or newer and the Android SDK with platform 37.1.
 ./gradlew :app:assembleRelease  # app/build/outputs/apk/release/app-release.apk
 ```
 
-The maths lives in `core/` as plain Kotlin (`Calc` parses and evaluates with exact decimals, `Entry` is what each key does, `Format` writes numbers), so it is tested without a phone. The screens are Jetpack Compose in `app/`, drawn with the Ohan UI kit in `ui/Kit.kt`.
+The maths lives in `core/` as plain Kotlin (`Calc` parses and evaluates with exact decimals, `Entry` is what each key does, `Format` writes numbers, `Tools` and `Graph` back the everyday tools), so it is tested without a phone. The screens are Jetpack Compose in `app/`, drawn with the Ohan UI kit in `ui/Kit.kt`.
 
 To sign a release with your own key, put `store=`, `alias=` and `password=` in `signing/signing.properties` (ignored by git).
 

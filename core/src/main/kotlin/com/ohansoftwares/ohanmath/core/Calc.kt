@@ -69,9 +69,12 @@ object Calc {
         data class Sym(val c: Char) : Tok
         data class Fn(val name: String) : Tok // includes its "("
         data object Ans : Tok
+        /** The graph's variable. */
+        data object X : Tok
     }
 
-    fun tokens(text: String): List<Tok> {
+    /** With [variable], `x` is the graph's variable instead of a times sign. */
+    fun tokens(text: String, variable: Boolean = false): List<Tok> {
         val out = mutableListOf<Tok>()
         var i = 0
         val s = text.replace(" ", "").replace(",", "")
@@ -94,6 +97,7 @@ object Calc {
                 c == 'π' -> out += Tok.Num(BigDecimal("3.141592653589793238462643383279503"))
                 c == 'e' ->out += Tok.Num(BigDecimal("2.718281828459045235360287471352662"))
                 s.startsWith("Ans", i) -> { out += Tok.Ans; i += 3; continue }
+                variable && c == 'x' -> out += Tok.X
                 else -> {
                     val f = FUNCTIONS.firstOrNull { s.startsWith("$it(", i) }
                     if (f != null) { out += Tok.Fn(f); i += f.length + 1; continue }

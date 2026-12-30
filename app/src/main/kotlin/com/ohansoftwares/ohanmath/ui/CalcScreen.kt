@@ -98,10 +98,11 @@ private val PAD = listOf(
 )
 
 @Composable
-fun CalcScreen(model: Model, units: Converter) {
+fun CalcScreen(model: Model, units: Converter, tools: ToolState) {
     val context = LocalContext.current
     var historyOpen by remember { mutableStateOf(false) }
     var unitsOpen by remember { mutableStateOf(false) }
+    var toolsOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) { if (note != null) { delay(1400); note = null } }
     val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
@@ -119,7 +120,7 @@ fun CalcScreen(model: Model, units: Converter) {
                     if (clip != null) model.paste(clip) else note = "Nothing to paste"
                 },
             )
-            Toolbar(model, onHistory = { historyOpen = true }, onUnits = { unitsOpen = true })
+            Toolbar(model, onHistory = { historyOpen = true }, onUnits = { unitsOpen = true }, onTools = { toolsOpen = true })
             Spacer(Modifier.height(12.dp))
             AnimatedVisibility(model.scientific, enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 600f)) + fadeIn(), exit = shrinkVertically(tween(180)) + fadeOut(tween(120))) {
                 Scientific(model, onNote = { note = it })
@@ -141,6 +142,10 @@ fun CalcScreen(model: Model, units: Converter) {
 
         AnimatedVisibility(unitsOpen, enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
             UnitsPage(units, model.marks, onUse = { model.use(it); unitsOpen = false }, onClose = { unitsOpen = false })
+        }
+
+        AnimatedVisibility(toolsOpen, enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
+            ToolsPage(tools, model.marks, onUse = { model.use(it); tools.keep(); toolsOpen = false }, onClose = { toolsOpen = false })
         }
     }
 }
@@ -248,11 +253,12 @@ private fun Expression(model: Model, onPaste: () -> Unit) {
 }
 
 @Composable
-private fun Toolbar(model: Model, onHistory: () -> Unit, onUnits: () -> Unit) {
+private fun Toolbar(model: Model, onHistory: () -> Unit, onUnits: () -> Unit, onTools: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RoundButton(Icons.HISTORY, "History", size = 46.dp, onClick = onHistory)
         RoundButton(Icons.FUNCTION, if (model.scientific) "Hide scientific keys" else "Scientific keys", size = 46.dp, on = model.scientific) { model.scientific = !model.scientific }
         RoundButton(Icons.RULER, "Units", size = 46.dp, onClick = onUnits)
+        RoundButton(Icons.TOOLS, "Tools", size = 46.dp, onClick = onTools)
         Spacer(Modifier.weight(1f))
         RoundButton(Icons.BACKSPACE, "Delete", size = 46.dp, enabled = model.entry.text.isNotEmpty(),
             onLongClick = { model.press(Key.Clear) }) { model.press(Key.Back) }
