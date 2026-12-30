@@ -33,6 +33,7 @@
 - **f(x)** opens the scientific keys. **INV** turns sin, cos, tan into their inverses, ln into eˣ, log into 10ˣ and x² into x³. **DEG** switches to radians.
 - **M+ / M−** add the number on screen to memory or take it away, **MR** puts it in the sum, **MC** clears it. **Ans** is the last answer.
 - The ruler opens **Units**. Pick a kind and two units, type into either side, and **Use** sends the answer back to the calculator.
+- The sliders button opens **Settings**: pick the app's name (OhanMath, Calculator, Calc or Maths), set degrees or radians, and clear the history or memory.
 
 ## Roadmap
 

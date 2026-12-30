@@ -103,6 +103,7 @@ fun CalcScreen(model: Model, units: Converter, tools: ToolState) {
     var historyOpen by remember { mutableStateOf(false) }
     var unitsOpen by remember { mutableStateOf(false) }
     var toolsOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) { if (note != null) { delay(1400); note = null } }
     val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
@@ -110,7 +111,7 @@ fun CalcScreen(model: Model, units: Converter, tools: ToolState) {
     Box(Modifier.fillMaxSize().background(Black)) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
             Display(
-                model, Modifier.weight(1f).fillMaxWidth(),
+                model, Modifier.weight(1f).fillMaxWidth(), onSettings = { settingsOpen = true },
                 onCopy = { text ->
                     clipboard.setPrimaryClip(ClipData.newPlainText("Result", text))
                     note = "Copied"
@@ -129,13 +130,6 @@ fun CalcScreen(model: Model, units: Converter, tools: ToolState) {
             Spacer(Modifier.height(12.dp))
         }
 
-        AnimatedVisibility(
-            note != null, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 12.dp),
-            enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it },
-        ) {
-            Box(Modifier.clip(CircleShape).background(Raised).padding(horizontal = 18.dp, vertical = 10.dp)) { Say(note ?: "", size = 14.sp, weight = 500) }
-        }
-
         Panel(historyOpen, onClose = { historyOpen = false }, title = "History") {
             HistoryList(model, onPick = { model.reuse(it); historyOpen = false })
         }
@@ -147,11 +141,22 @@ fun CalcScreen(model: Model, units: Converter, tools: ToolState) {
         AnimatedVisibility(toolsOpen, enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
             ToolsPage(tools, model.marks, onUse = { model.use(it); tools.keep(); toolsOpen = false }, onClose = { toolsOpen = false })
         }
+
+        AnimatedVisibility(settingsOpen, enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
+            SettingsScreen(model, onNote = { note = it }, onBack = { settingsOpen = false })
+        }
+
+        AnimatedVisibility(
+            note != null, Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 12.dp),
+            enter = fadeIn() + slideInVertically { -it }, exit = fadeOut() + slideOutVertically { -it },
+        ) {
+            Box(Modifier.clip(CircleShape).background(Raised).padding(horizontal = 18.dp, vertical = 10.dp)) { Say(note ?: "", size = 14.sp, weight = 500) }
+        }
     }
 }
 
 @Composable
-private fun Display(model: Model, modifier: Modifier, onCopy: (String) -> Unit, onPaste: () -> Unit) {
+private fun Display(model: Model, modifier: Modifier, onSettings: () -> Unit, onCopy: (String) -> Unit, onPaste: () -> Unit) {
     val entry = model.entry
     val preview = model.preview
     val error = model.error
@@ -162,6 +167,7 @@ private fun Display(model: Model, modifier: Modifier, onCopy: (String) -> Unit, 
         if (trig) Caption(if (model.angle == Angle.DEG) "DEG" else "RAD")
         model.memory?.let { Caption("M  " + Format.result(it, model.marks), color = White) }
     }
+    RoundButton(Icons.SETTINGS, "Settings", Modifier.align(Alignment.TopEnd).padding(top = 4.dp), size = 40.dp, onClick = onSettings)
     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.End) {
         if (entry.evaluated) {
             // The sum, small and grey, above its answer.

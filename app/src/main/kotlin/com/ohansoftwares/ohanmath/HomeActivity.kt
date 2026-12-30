@@ -8,7 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import com.ohansoftwares.ohanmath.ui.CalcScreen
 import com.ohansoftwares.ohanmath.ui.ToolState
 
-class MainActivity : ComponentActivity() {
+class HomeActivity : ComponentActivity() {
     private lateinit var model: Model
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,5 +23,10 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         model.save()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppName.apply(this)
     }
 }
