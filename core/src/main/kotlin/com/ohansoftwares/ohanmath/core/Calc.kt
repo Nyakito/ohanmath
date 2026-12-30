@@ -46,10 +46,17 @@ object Calc {
      */
     fun preview(text: String, angle: Angle = Angle.DEG, ans: BigDecimal? = null): Answer? {
         var t = text
-        while (t.isNotEmpty() && t.last() in "+−×÷^(") t = t.dropLast(1)
-        for (f in FUNCTIONS) if (t.endsWith("$f(")) t = t.dropLast(f.length + 1)
+        // Drop what is still waiting for a value: operators, open brackets and functions such as "sin(".
+        while (true) {
+            val f = FUNCTIONS.firstOrNull { t.endsWith("$it(") }
+            t = when {
+                f != null -> t.dropLast(f.length + 1)
+                t.isNotEmpty() && t.last() in "+−×÷^(" -> t.dropLast(1)
+                else -> break
+            }
+        }
         if (t.isEmpty()) return null
-        val toks = tokens(t)
+        val toks = try { tokens(t) } catch (e: CalcError) { return null }
         if (toks.none { it !is Tok.Num } ) return null
         if (toks.size == 2 && toks[0] == Tok.Sym('−') && toks[1] is Tok.Num) return null
         val open = toks.count { it == Tok.Sym('(') || it is Tok.Fn } - toks.count { it == Tok.Sym(')') }

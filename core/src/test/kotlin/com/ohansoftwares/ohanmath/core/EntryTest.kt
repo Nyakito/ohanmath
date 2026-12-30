@@ -68,3 +68,51 @@ class EntryTest {
         assertEquals(2, History.add(list, Line("2×3", "6", 30)).size) // same sum twice: kept once
     }
 }
+
+class CursorTest {
+    private fun d(c: Char) = Key.Digit(c)
+
+    @Test fun typesInTheMiddle() {
+        val e = Entry("12+34").moveTo(2).press(d('5'))
+        assertEquals("125+34", e.text)
+        assertEquals(3, e.cursor)
+    }
+
+    @Test fun backspaceInTheMiddle() {
+        val e = Entry("125+34").moveTo(3).press(Key.Back)
+        assertEquals("12+34", e.text)
+        assertEquals(2, e.cursor)
+    }
+
+    @Test fun backspaceTakesAWholeFunction() {
+        val e = Entry("2×sin(30)").moveTo(6).press(Key.Back)
+        assertEquals("2×30)", e.text)
+    }
+
+    @Test fun neverStopsInsideAFunctionName() {
+        assertEquals(6, Entry("2×sin(30)").moveTo(4).cursor)
+        assertEquals(3, Entry("Ans+1").moveTo(1).cursor)
+    }
+
+    @Test fun samesRulesAsAtTheEnd() {
+        // An operator after an operator replaces it, in the middle too.
+        assertEquals("5×3", Entry("5+3").moveTo(2).press(Key.Op('×')).text)
+        // A digit straight after a bracket gets its ×.
+        assertEquals("(2)×4+1", Entry("(2)+1").moveTo(3).press(d('4')).text)
+    }
+
+    @Test fun clearClearsEverything() {
+        assertEquals("", Entry("5+3").moveTo(1).press(Key.Clear).text)
+    }
+
+    @Test fun movingTheCursorAfterEqualsEditsTheResult() {
+        val e = Entry("120", evaluated = true).moveTo(1).press(d('5'))
+        assertEquals("1520", e.text)
+        assertEquals(false, e.evaluated)
+    }
+
+    @Test fun powerNeedsAValue() {
+        assertEquals("", Entry().press(Key.Insert("^2")).text)
+        assertEquals("3^2", Entry("3").press(Key.Insert("^2")).text)
+    }
+}

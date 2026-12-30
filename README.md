@@ -1,6 +1,6 @@
 # OhanMath
 
-**A calculator that shows the answer while you type.** Big dot-matrix numbers, a history you can tap back into, and scientific, unit and everyday tools a swipe away. Black and white, with one red for errors. No internet.
+**A calculator that shows the answer while you type.** Big dot-matrix numbers, a history you can tap back into, and scientific keys, a unit converter and everyday tools one tap away. Black and white, with one red for errors. No internet.
 
 <p align="center">
   <img src="docs/screenshots/live.png" width="23%" alt="The answer appears while you type" />
@@ -8,8 +8,13 @@
   <img src="docs/screenshots/history.png" width="23%" alt="The history tape" />
   <img src="docs/screenshots/error.png" width="23%" alt="An error, in plain words" />
 </p>
+<p align="center">
+  <img src="docs/screenshots/scientific.png" width="23%" alt="The scientific keys" />
+  <img src="docs/screenshots/edit.png" width="23%" alt="Fixing a digit in the middle of a sum" />
+  <img src="docs/screenshots/units.png" width="23%" alt="The unit converter" />
+</p>
 
-**Status: Phase 1 is out.** [Download the latest release](https://github.com/Nyakito/ohanmath/releases/latest).
+**Status: Phase 2 is out.** [Download the latest release](https://github.com/Nyakito/ohanmath/releases/latest).
 
 ## How to use it
 
@@ -17,6 +22,10 @@
 - **Hold the result** to copy it. **Hold the sum** to paste a number in.
 - **Delete** removes one key; **hold it** to clear everything.
 - The clock button opens your **history**. Tap a sum to use its answer again, or swipe it away.
+- **Tap anywhere in the sum** to put the red cursor there; keys and delete then work at the cursor.
+- **f(x)** opens the scientific keys. **INV** turns sin, cos, tan into their inverses, ln into eˣ, log into 10ˣ and x² into x³. **DEG** switches to radians.
+- **M+ / M−** add the number on screen to memory or take it away, **MR** puts it in the sum, **MC** clears it. **Ans** is the last answer.
+- The ruler opens **Units**. Pick a kind and two units, type into either side, and **Use** sends the answer back to the calculator.
 
 ## Roadmap
 
@@ -34,10 +43,10 @@ Each phase ships as its own release, and each item is ticked off as it lands.
 
 ### Phase 2: scientific and units
 
-- [ ] Scientific panel (swipe up or turn the phone): sin, cos, tan and their inverses in degrees or radians, log, ln, powers, roots, factorial, π, e.
-- [ ] Memory keys: M+, M−, MR, MC.
-- [ ] Edit anywhere: move the cursor inside the expression to fix a typo.
-- [ ] Unit converter: length, area, volume, mass, temperature, speed, time, data and fuel economy, both directions at once.
+- [x] Scientific keys (the f(x) button): sin, cos, tan and their inverses in degrees or radians, log, ln, powers, roots, factorial, π, e.
+- [x] Memory keys: M+, M−, MR, MC.
+- [x] Edit anywhere: move the cursor inside the expression to fix a typo.
+- [x] Unit converter: length, area, volume, mass, temperature, speed, time, data and fuel economy, both directions at once.
 
 ### Phase 3: everyday tools
 

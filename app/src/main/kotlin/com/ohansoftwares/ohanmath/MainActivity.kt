@@ -14,7 +14,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         model = Model(applicationContext)
-        setContent { CalcScreen(model) }
+        val units = Converter(applicationContext)
+        setContent { CalcScreen(model, units) }
     }
 
     override fun onPause() {

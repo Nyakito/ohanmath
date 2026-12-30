@@ -4,6 +4,24 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -53,7 +71,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ohansoftwares.ohanmath.Converter
 import com.ohansoftwares.ohanmath.Model
+import com.ohansoftwares.ohanmath.core.Angle
 import com.ohansoftwares.ohanmath.core.Answer
 import com.ohansoftwares.ohanmath.core.Format
 import com.ohansoftwares.ohanmath.core.Key
@@ -78,9 +98,10 @@ private val PAD = listOf(
 )
 
 @Composable
-fun CalcScreen(model: Model) {
+fun CalcScreen(model: Model, units: Converter) {
     val context = LocalContext.current
     var historyOpen by remember { mutableStateOf(false) }
+    var unitsOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(note) { if (note != null) { delay(1400); note = null } }
     val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
@@ -98,8 +119,11 @@ fun CalcScreen(model: Model) {
                     if (clip != null) model.paste(clip) else note = "Nothing to paste"
                 },
             )
-            Toolbar(model, onHistory = { historyOpen = true })
+            Toolbar(model, onHistory = { historyOpen = true }, onUnits = { unitsOpen = true })
             Spacer(Modifier.height(12.dp))
+            AnimatedVisibility(model.scientific, enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 600f)) + fadeIn(), exit = shrinkVertically(tween(180)) + fadeOut(tween(120))) {
+                Scientific(model, onNote = { note = it })
+            }
             Keypad(model)
             Spacer(Modifier.height(12.dp))
         }
@@ -114,6 +138,10 @@ fun CalcScreen(model: Model) {
         Panel(historyOpen, onClose = { historyOpen = false }, title = "History") {
             HistoryList(model, onPick = { model.reuse(it); historyOpen = false })
         }
+
+        AnimatedVisibility(unitsOpen, enter = slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 500f)) { it }, exit = slideOutHorizontally(tween(220)) { it }) {
+            UnitsPage(units, model.marks, onUse = { model.use(it); unitsOpen = false }, onClose = { unitsOpen = false })
+        }
     }
 }
 
@@ -122,7 +150,14 @@ private fun Display(model: Model, modifier: Modifier, onCopy: (String) -> Unit, 
     val entry = model.entry
     val preview = model.preview
     val error = model.error
-    Column(modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.End) {
+    Box(modifier) {
+    Row(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The angle only matters, so only shows, when the sum has trigonometry in it.
+        val trig = (entry.text + " " + model.previous).let { t -> listOf("sin(", "cos(", "tan(").any { it in t } }
+        if (trig) Caption(if (model.angle == Angle.DEG) "DEG" else "RAD")
+        model.memory?.let { Caption("M  " + Format.result(it, model.marks), color = White) }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.End) {
         if (entry.evaluated) {
             // The sum, small and grey, above its answer.
             Say(model.shown(model.previous), size = 22.sp, color = Grey, align = TextAlign.End, lines = 2,
@@ -130,9 +165,7 @@ private fun Display(model: Model, modifier: Modifier, onCopy: (String) -> Unit, 
             Spacer(Modifier.height(4.dp))
             Fit(model.shown(entry.text), max = 96f, min = 30f, color = White, modifier = Modifier.press(sink = 0.97f, haptic = false, onLongClick = { onCopy(entry.text.replace('−', '-')) }) {})
         } else {
-            val text = model.shown(entry.text).ifEmpty { "0" }
-            FitWrap(text, color = if (entry.text.isEmpty()) Faint else White,
-                modifier = Modifier.fillMaxWidth().press(sink = 1f, haptic = false, onLongClick = onPaste) {})
+            Expression(model, onPaste)
             Spacer(Modifier.height(8.dp))
             Box(Modifier.height(56.dp), contentAlignment = Alignment.CenterEnd) {
                 when {
@@ -143,6 +176,7 @@ private fun Display(model: Model, modifier: Modifier, onCopy: (String) -> Unit, 
                 }
             }
         }
+    }
     }
 }
 
@@ -158,22 +192,67 @@ private fun Fit(text: String, max: Float, min: Float, color: Color, modifier: Mo
     }
 }
 
-/** The expression: large while short, smaller as it grows, then wrapping onto more lines. */
+/**
+ * The expression: large while short, smaller as it grows, then wrapping onto more lines.
+ * Tap to put a red cursor anywhere and type there; hold to paste.
+ */
 @Composable
-private fun FitWrap(text: String, color: Color, modifier: Modifier = Modifier) {
+private fun Expression(model: Model, onPaste: () -> Unit) {
+    val entry = model.entry
+    val marks = model.marks
+    val text = model.shown(entry.text).ifEmpty { "0" }
     val measurer = rememberTextMeasurer()
+    val haptic = LocalHapticFeedback.current
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val blink by rememberInfiniteTransition(label = "cursor").animateFloat(
+        1f, 0f, infiniteRepeatable(keyframes { durationMillis = 1060; 1f at 0; 1f at 530; 0f at 531; 0f at 1060 }), label = "blink",
+    )
+    // Positions in the grouped text on screen and in the typed text differ by the grouping marks.
+    val shownCursor = if (entry.atEnd || entry.text.isEmpty()) -1 else {
+        var raw = 0; var i = 0
+        while (i < text.length && raw < entry.cursor) { if (text[i] != marks.group) raw++; i++ }
+        i
+    }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         val avail = constraints.maxWidth.toFloat()
         val wide = remember(text) { measurer.measure(text, TextStyle(fontFamily = Grotesk, fontSize = 100.sp), softWrap = false).size.width.toFloat() }
         val size by animateFloatAsState((100f * avail * 0.97f / wide.coerceAtLeast(1f)).coerceIn(34f, 76f), spring(stiffness = 600f), label = "wrap")
-        Say(text, modifier, size = size.sp, color = color, align = TextAlign.End, lines = 4)
+        BasicText(
+            text,
+            Modifier.fillMaxWidth()
+                .pointerInput(text, entry.text.isEmpty()) {
+                    detectTapGestures(
+                        onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onPaste() },
+                        onTap = { pos ->
+                            val l = layout ?: return@detectTapGestures
+                            if (entry.text.isEmpty()) return@detectTapGestures
+                            val shown = l.getOffsetForPosition(pos)
+                            model.moveCursor(text.take(shown).count { it != marks.group })
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                    )
+                }
+                .drawWithContent {
+                    drawContent()
+                    val l = layout
+                    if (shownCursor >= 0 && l != null && shownCursor <= l.layoutInput.text.length) {
+                        val r = l.getCursorRect(shownCursor)
+                        val w = 3.dp.toPx()
+                        drawRect(Red.copy(alpha = blink), Offset(r.left - w / 2, r.top + r.height * 0.12f), Size(w, r.height * 0.76f))
+                    }
+                },
+            TextStyle(color = if (entry.text.isEmpty()) Faint else White, fontFamily = Grotesk, fontSize = size.sp, lineHeight = (size * 1.2f).sp, textAlign = TextAlign.End),
+            maxLines = 4, overflow = TextOverflow.Ellipsis, onTextLayout = { layout = it },
+        )
     }
 }
 
 @Composable
-private fun Toolbar(model: Model, onHistory: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Toolbar(model: Model, onHistory: () -> Unit, onUnits: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         RoundButton(Icons.HISTORY, "History", size = 46.dp, onClick = onHistory)
+        RoundButton(Icons.FUNCTION, if (model.scientific) "Hide scientific keys" else "Scientific keys", size = 46.dp, on = model.scientific) { model.scientific = !model.scientific }
+        RoundButton(Icons.RULER, "Units", size = 46.dp, onClick = onUnits)
         Spacer(Modifier.weight(1f))
         RoundButton(Icons.BACKSPACE, "Delete", size = 46.dp, enabled = model.entry.text.isNotEmpty(),
             onLongClick = { model.press(Key.Clear) }) { model.press(Key.Back) }
@@ -183,23 +262,75 @@ private fun Toolbar(model: Model, onHistory: () -> Unit) {
 @Composable
 private fun Keypad(model: Model) {
     val tick = rememberTick()
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // With the scientific keys out, the main keys turn into wide pills so the display keeps its room.
+    val shape by animateFloatAsState(if (model.scientific) 1.55f else 1f, spring(dampingRatio = 0.85f, stiffness = 600f), label = "keys")
+    Column(verticalArrangement = Arrangement.spacedBy(if (model.scientific) 8.dp else 12.dp)) {
         PAD.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { p ->
                     val bg = when (p.tint) { Tint.DIGIT -> Card; Tint.OP -> Raised; Tint.FN -> Raised; Tint.EQUALS -> White }
                     val fg = when (p.tint) { Tint.EQUALS -> Black; Tint.FN -> Grey; else -> White }
                     Box(
-                        Modifier.weight(1f).aspectRatio(1f).clip(CircleShape).background(bg)
+                        Modifier.weight(1f).aspectRatio(shape).clip(CircleShape).background(bg)
                             .press(p.say, sink = 0.9f) { if (p.key != null) model.press(p.key) else if (model.equals()) tick(true) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (p.tint == Tint.DIGIT && p.label[0].isDigit()) DotText(p.label, size = 36.sp, color = fg)
-                        else Say(p.label, size = if (p.label.length > 1) 22.sp else 34.sp, color = fg, weight = 500)
+                        if (p.tint == Tint.DIGIT && p.label[0].isDigit()) DotText(p.label, size = if (model.scientific) 30.sp else 36.sp, color = fg)
+                        else Say(p.label, size = if (p.label.length > 1) 22.sp else if (model.scientific) 28.sp else 34.sp, color = fg, weight = 500)
                     }
                 }
             }
         }
+    }
+}
+
+/** The scientific keys: a drawer of smaller pills above the pad. */
+@Composable
+private fun Scientific(model: Model, onNote: (String) -> Unit) {
+    var inv by remember { mutableStateOf(false) }
+    fun put(s: String) = model.press(Key.Insert(s))
+    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SciKey(if (model.angle == Angle.DEG) "DEG" else "RAD", if (model.angle == Angle.DEG) "Degrees, tap for radians" else "Radians, tap for degrees", strong = true) {
+                model.angle = if (model.angle == Angle.DEG) Angle.RAD else Angle.DEG
+            }
+            SciKey(if (inv) "sin⁻¹" else "sin", if (inv) "Arc sine" else "Sine") { put(if (inv) "asin(" else "sin(") }
+            SciKey(if (inv) "cos⁻¹" else "cos", if (inv) "Arc cosine" else "Cosine") { put(if (inv) "acos(" else "cos(") }
+            SciKey(if (inv) "tan⁻¹" else "tan", if (inv) "Arc tangent" else "Tangent") { put(if (inv) "atan(" else "tan(") }
+            SciKey("INV", if (inv) "Inverse on" else "Inverse", on = inv, strong = true) { inv = !inv }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SciKey(if (inv) "eˣ" else "ln", if (inv) "e to the power" else "Natural log") { put(if (inv) "e^(" else "ln(") }
+            SciKey(if (inv) "10ˣ" else "log", if (inv) "10 to the power" else "Log") { put(if (inv) "10^(" else "log(") }
+            SciKey("√", "Square root") { put("√(") }
+            SciKey(if (inv) "x³" else "x²", if (inv) "Cube" else "Square") { put(if (inv) "^3" else "^2") }
+            SciKey("xʸ", "Power") { model.press(Key.Op('^')) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SciKey("π", "Pi") { put("π") }
+            SciKey("e", "e") { put("e") }
+            SciKey("x!", "Factorial") { put("!") }
+            SciKey("(", "Open bracket") { model.press(Key.Open) }
+            SciKey(")", "Close bracket") { model.press(Key.Close) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val has = model.memory != null
+            SciKey("MC", "Clear memory", dim = !has) { model.memoryClear() }
+            SciKey("MR", "Recall memory", dim = !has) { model.memoryRecall() }
+            SciKey("M+", "Add to memory") { if (!model.memoryAdd(1)) onNote("Nothing to add") }
+            SciKey("M−", "Take from memory") { if (!model.memoryAdd(-1)) onNote("Nothing to take") }
+            SciKey("Ans", "Last answer", dim = model.history.isEmpty()) { put("Ans") }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.SciKey(label: String, say: String, on: Boolean = false, strong: Boolean = false, dim: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).height(42.dp).press(say, sink = 0.9f, onClick = onClick).background(if (on) White else Card, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Say(label, size = 15.sp, weight = 500, color = when { on -> Black; dim -> Faint; strong -> White; else -> Grey })
     }
 }
 

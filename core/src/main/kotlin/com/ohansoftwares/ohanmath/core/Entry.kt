@@ -19,10 +19,39 @@ sealed interface Key {
 /**
  * What has been typed, and the rules for each key. Immutable: [press] returns the next state.
  * [evaluated] is true right after `=`, when a digit starts afresh but an operator carries on.
+ *
+ * [cursor] is where the next key goes. Keys follow the same rules in the middle as at the end:
+ * they act on the text before the cursor, and the rest is put back after it.
  */
-data class Entry(val text: String = "", val evaluated: Boolean = false) {
+data class Entry(val text: String = "", val evaluated: Boolean = false, val cursor: Int = text.length) {
 
-    fun press(key: Key): Entry = when (key) {
+    val atEnd get() = cursor >= text.length
+
+    fun press(key: Key): Entry {
+        if (atEnd || key == Key.Clear) return end(key)
+        val head = Entry(text.substring(0, cursor)).end(key)
+        return Entry(head.text + text.substring(cursor), cursor = head.text.length)
+    }
+
+    /** Moves the cursor, never into the middle of `sin(` or `Ans`. */
+    fun moveTo(at: Int): Entry {
+        val i = at.coerceIn(0, text.length)
+        val snapped = atoms().firstOrNull { i > it.first && i < it.last + 1 }?.let { it.last + 1 } ?: i
+        return Entry(text, evaluated = false, cursor = snapped)
+    }
+
+    /** The ranges that are one symbol on screen: a function with its bracket, or `Ans`. */
+    private fun atoms(): List<IntRange> {
+        val out = mutableListOf<IntRange>()
+        var i = 0
+        while (i < text.length) {
+            val f = (Calc.FUNCTIONS.map { "$it(" } + "Ans").firstOrNull { text.startsWith(it, i) }
+            if (f != null) { out += i until i + f.length; i += f.length } else i++
+        }
+        return out
+    }
+
+    private fun end(key: Key): Entry = when (key) {
         is Key.Digit -> digit(key.d)
         Key.Dot -> dot()
         is Key.Op -> op(key.op)
@@ -136,7 +165,7 @@ data class Entry(val text: String = "", val evaluated: Boolean = false) {
         val b = if (evaluated && (s.first().isDigit() || s.first() in "π(√" || Calc.FUNCTIONS.any { s.startsWith(it) })) Entry() else base()
         val first = s.first()
         val valueStart = first.isDigit() || first in "πe(√" || Calc.FUNCTIONS.any { s.startsWith(it) } || s.startsWith("Ans")
-        if (first == '!' || first == '%') return if (b.endsValue()) b.append(s) else b
+        if (first == '!' || first == '%' || first == '^') return if (b.endsValue()) b.append(s) else b
         return if (valueStart && b.endsValue()) b.append("×$s") else b.append(s)
     }
 }

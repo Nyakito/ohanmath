@@ -38,6 +38,13 @@ class Model(context: Context) {
         private set
     var angle by mutableStateOf(if (prefs.getString("angle", "DEG") == "RAD") Angle.RAD else Angle.DEG)
 
+    /** The memory register (M+, M−, MR, MC); null when empty. Kept between launches. */
+    var memory by mutableStateOf(prefs.getString("memory", null)?.let { runCatching { BigDecimal(it) }.getOrNull() })
+        private set
+
+    /** The scientific keys are showing. */
+    var scientific by mutableStateOf(prefs.getBoolean("scientific", false))
+
     val lastAnswer: BigDecimal? get() = history.firstOrNull()?.result?.let { r -> (Calc.evaluate(r) as? Answer.Ok)?.value }
 
     val preview: Answer? get() = if (entry.evaluated) null else Calc.preview(entry.text, angle, lastAnswer)
@@ -69,6 +76,46 @@ class Model(context: Context) {
         }
     }
 
+    /** Puts the cursor at [at] in the typed text; typing then goes there. */
+    fun moveCursor(at: Int) {
+        error = null
+        if (entry.evaluated) previous = ""
+        entry = entry.moveTo(at)
+    }
+
+    /** What is on screen as a number: the result, or what the sum comes to so far. */
+    private fun value(): BigDecimal? {
+        if (entry.text.isEmpty()) return null
+        var text = entry.text
+        while (text.isNotEmpty() && text.last() in "+−×÷^") text = text.dropLast(1)
+        text += ")".repeat(Entry(text).openCount().coerceAtLeast(0))
+        return (Calc.evaluate(text, angle, lastAnswer) as? Answer.Ok)?.value
+    }
+
+    /** M+ and M−: false when there is no number to add. */
+    fun memoryAdd(sign: Int): Boolean {
+        val v = value() ?: return false
+        memory = (memory ?: BigDecimal.ZERO).add(if (sign < 0) v.negate() else v, Calc.MC)
+        prefs.edit().putString("memory", memory!!.toPlainString()).apply()
+        return true
+    }
+
+    fun memoryRecall() {
+        val m = memory ?: return
+        val plain = Format.plain(m)
+        // A negative number goes in brackets, so 5 MR(−2) is 5×(−2) and not 5−2.
+        press(Key.Insert(if (plain.startsWith("−") && entry.text.isNotEmpty()) "($plain)" else plain))
+    }
+
+    fun memoryClear() { memory = null; prefs.edit().remove("memory").apply() }
+
+    /** Takes a number from the unit converter into the sum. */
+    fun use(number: String) {
+        error = null
+        if (entry.evaluated) { previous = ""; entry = Entry() }
+        press(Key.Insert(if (number.startsWith("−") && entry.text.isNotEmpty()) "($number)" else number))
+    }
+
     fun reuse(line: Line) {
         error = null
         previous = line.expression
@@ -88,7 +135,7 @@ class Model(context: Context) {
 
     fun save() {
         prefs.edit().putString("text", entry.text).putBoolean("evaluated", entry.evaluated)
-            .putString("previous", previous).putString("angle", angle.name).apply()
+            .putString("previous", previous).putString("angle", angle.name).putBoolean("scientific", scientific).apply()
     }
 
     private fun load(): List<Line> = runCatching { History.decode(historyFile.readText()) }.getOrDefault(emptyList())

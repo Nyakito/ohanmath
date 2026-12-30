@@ -76,3 +76,16 @@ class CalcTest {
         assertEquals(Answer.Err("Can't divide by 0"), Calc.preview("5÷0"))
     }
 }
+
+class PreviewTest {
+    @Test fun waitingFunctionsHaveNoPreviewAndDontThrow() {
+        kotlin.test.assertNull(Calc.preview("sin("))
+        kotlin.test.assertNull(Calc.preview("2×sin("))
+        kotlin.test.assertNull(Calc.preview("√(("))
+    }
+
+    @Test fun previewsOpenFunctions() {
+        assertEquals("0.5", Format.plain((Calc.preview("sin(30") as Answer.Ok).value))
+        assertEquals("1", Format.plain((Calc.preview("2×sin(30") as Answer.Ok).value))
+    }
+}

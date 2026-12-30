@@ -114,10 +114,10 @@ fun Say(
 fun DotText(text: String, modifier: Modifier = Modifier, size: TextUnit = 22.sp, color: Color = White, align: TextAlign = TextAlign.Start) =
     BasicText(dotted(text), modifier, TextStyle(color = color, fontFamily = Dots, fontWeight = FontWeight(900), fontSize = size, lineHeight = size * 0.95f, textAlign = align), maxLines = 1, softWrap = false)
 
-/** Doto draws "." as a small plus, which reads as "+" in numbers; use a round point instead. */
+/** Doto draws "." and "°" as small crosses, which read as "+"; use Space Grotesk's round ones. */
 fun dotted(text: String): AnnotatedString = buildAnnotatedString {
     for (c in text) {
-        if (c == '.') withStyle(SpanStyle(fontFamily = Grotesk, fontWeight = FontWeight(700))) { append('.') } else append(c)
+        if (c == '.' || c == '°') withStyle(SpanStyle(fontFamily = Grotesk, fontWeight = FontWeight(if (c == '.') 700 else 400))) { append(c) } else append(c)
     }
 }
 
@@ -152,6 +152,12 @@ object Icons {
     const val REFRESH = "M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4v5h-5"
     const val LOCK = "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"
     const val UNDO = "M9 14 4.500 9.500 9 5M4.500 9.500H15a5 5 0 0 1 0 10h-3"
+    const val BACK10 = "M11.500 6.500 6 12l5.500 5.500M18 6.500 12.500 12l5.500 5.500"
+    const val AHEAD10 = "M12.500 6.500 18 12l-5.500 5.500M6 6.500 11.500 12 6 17.500"
+    const val SWAP = "M8 19.500V4.500M4.500 8 8 4.500 11.500 8M16 4.500v15M12.500 16l3.500 3.500 3.500-3.500"
+    const val DOWN = "M6.500 9.500 12 15l5.500-5.500"
+    const val RULER = "M3.500 15.500 15.500 3.500l5 5-12 12zM7 12l2 2M10 9l2 2M13 6l2 2"
+    const val FUNCTION = "M14.500 4.500c-2.500 0-3 1.500-3.500 4l-1.500 7c-0.500 2.500-1 4-3.500 4M7.500 10h6.500M14.500 13.500l5 5M19.500 13.500l-5 5"
     const val BACKSPACE = "M8.500 5.500H20v13H8.500L3 12zM11.500 9.500l5 5M16.500 9.500l-5 5"
 }
 
@@ -212,9 +218,9 @@ fun Pill(text: String, modifier: Modifier = Modifier, dark: Boolean = false, dan
     val bg = when { danger -> Red; dark -> Raised; else -> White }
     Box(
         modifier.press(enabled = enabled, onClick = onClick).background(bg, CircleShape).alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 24.dp, vertical = 15.dp),
+            .padding(horizontal = 18.dp, vertical = 15.dp),
         contentAlignment = Alignment.Center,
-    ) { Say(text, color = if (dark || danger) White else Black, weight = 500) }
+    ) { Say(text, color = if (dark || danger) White else Black, weight = 500, lines = 1) }
 }
 
 /** A choice among a few, as a row of pills; the chosen one is white. */
