@@ -3,6 +3,10 @@
 **A calculator that shows the answer while you type.** Big dot-matrix numbers, a history you can tap back into, and scientific keys, a unit converter and everyday tools one tap away. Black and white, with one red for errors. No internet.
 
 <p align="center">
+  <a href="https://github.com/Nyakito/ohanmath/releases/latest/download/OhanMath.apk"><b>Download OhanMath (APK)</b></a> · <a href="https://github.com/Nyakito/ohanmath/releases/latest">What's new</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/live.png" width="23%" alt="The answer appears while you type" />
   <img src="docs/screenshots/result.png" width="23%" alt="A result in big dot-matrix digits" />
   <img src="docs/screenshots/history.png" width="23%" alt="The history tape" />
@@ -69,7 +73,7 @@ Each phase ships as its own release, and each item is ticked off as it lands.
 
 You need an Android phone running **Android 10 or newer**.
 
-1. Download `OhanMath-<version>.apk` from the [latest release](https://github.com/Nyakito/ohanmath/releases/latest) on your phone.
+1. On your phone, tap **[Download OhanMath.apk](https://github.com/Nyakito/ohanmath/releases/latest/download/OhanMath.apk)**. It's always the newest version.
 2. Open it, allow installs from your browser or file manager when Android asks, and tap **Install**.
 3. To update, install the new APK over the old one. Your history is kept.
 
